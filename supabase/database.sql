@@ -197,7 +197,7 @@ exception when duplicate_object then null; end $$;
 -- Per-speler nakijkinstellingen. Alleen de host kan deze wijzigen.
 create or replace function public.quizly_host_set_player_options(
  p_game_id uuid,p_token text,p_player_id uuid,p_case_sensitive boolean,p_punctuation_sensitive boolean,p_dyslexia_mode boolean
-) returns boolean language plpgsql security definer set search_path=public as $$
+) returns boolean language plpgsql security definer set search_path=public,extensions as $
 begin
  if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
  update quiz_players set case_sensitive=coalesce(p_case_sensitive,false),punctuation_sensitive=coalesce(p_punctuation_sensitive,false),dyslexia_mode=coalesce(p_dyslexia_mode,false)
@@ -208,7 +208,7 @@ end $$;
 -- Host kan een open antwoord per speler beoordelen of achteraf corrigeren.
 create or replace function public.quizly_host_grade_answer(
  p_game_id uuid,p_token text,p_player_id uuid,p_question integer,p_correct boolean,p_points integer
-) returns boolean language plpgsql security definer set search_path=public as $$
+) returns boolean language plpgsql security definer set search_path=public,extensions as $
 declare v_old integer; v_new integer:=greatest(0,least(10000,coalesce(p_points,0)));
 begin
  if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
