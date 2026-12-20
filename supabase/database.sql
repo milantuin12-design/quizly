@@ -28,11 +28,13 @@ create table if not exists public.quiz_players (
  case_sensitive boolean default null,
  punctuation_sensitive boolean default null,
  dyslexia_mode boolean default null,
- joined_at timestamptz not null default now()
+ joined_at timestamptz not null default now(),
+ team text
 );
 alter table public.quiz_players add column if not exists case_sensitive boolean default null;
 alter table public.quiz_players add column if not exists punctuation_sensitive boolean default null;
 alter table public.quiz_players add column if not exists dyslexia_mode boolean default null;
+alter table public.quiz_players add column if not exists team text;
 
 create table if not exists public.quiz_player_secrets (
  player_id uuid primary key references public.quiz_players(id) on delete cascade,
@@ -145,7 +147,7 @@ begin
        = (select array_agg(value order by value) from jsonb_array_elements_text(coalesce(v_key->'correct','[]'::jsonb)));
  elsif v_key->>'type' in ('number','numberline') then
    v_ok := abs((p_answer#>>'{}')::numeric - (v_key->>'correctNumber')::numeric) <= coalesce((v_game.quiz->p_question->>'tolerance')::numeric,0);
- elsif v_key->>'type' in ('short','manual') then
+ elsif v_key->>'type' in ('short','manual','order','matching','image','video','audio','hotspot') then
    v_given:=trim(coalesce(p_answer#>>'{}',''));
    v_expected:=trim(coalesce(v_key->>'example',''));
    if not v_case then v_given:=lower(v_given); v_expected:=lower(v_expected); end if;
@@ -153,16 +155,16 @@ begin
      v_given:=regexp_replace(v_given,'[[:punct:][:space:]]','','g');
      v_expected:=regexp_replace(v_expected,'[[:punct:][:space:]]','','g');
    end if;
-   if v_key->>'type'='manual' then v_ok:=false;
+   if v_key->>'type' in ('manual','order','matching','image','video','audio','hotspot') then v_ok:=false;
    elsif v_dys and length(v_expected)>0 and length(v_expected)<=255 and length(v_given)<=255 then
      v_ok:=levenshtein(v_given,v_expected)<=floor(length(v_expected)*0.5);
    else v_ok:=v_given=v_expected; end if;
  end if;
  v_elapsed:=greatest(0,extract(epoch from (now()-v_game.question_started_at))*1000)::int;
  v_max:=coalesce((v_game.quiz->p_question->>'points')::int,1000);
- if v_ok and v_key->>'type'<>'manual' then if v_dys then v_points:=v_max; else v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if; end if;
+ if v_ok and v_key->>'type' not in ('manual','order','matching','image','video','audio','hotspot') then if v_dys then v_points:=v_max; else v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if; end if;
  insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms,graded)
- values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed,v_key->>'type'<>'manual')
+ values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed,v_key->>'type' not in ('manual','order','matching','image','video','audio','hotspot'))
  on conflict(game_id,player_id,question_index) do nothing;
  if found then update quiz_players set score=score+v_points where id=p_player_id; end if;
  return jsonb_build_object('correct',v_ok,'points',v_points);
@@ -221,3 +223,13 @@ begin
 end $$;
 grant execute on function public.quizly_host_set_player_options(uuid,text,uuid,boolean,boolean,boolean) to anon,authenticated;
 grant execute on function public.quizly_host_grade_answer(uuid,text,uuid,integer,boolean,integer) to anon,authenticated;
+
+-- Team selection by a player, authenticated with the private player token.
+create or replace function public.quizly_player_set_team(p_player_id uuid,p_token text,p_team text)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+begin
+ if not exists(select 1 from quiz_player_secrets where player_id=p_player_id and token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Spelersessie ongeldig'; end if;
+ update quiz_players set team=nullif(left(trim(coalesce(p_team,'')),30),'') where id=p_player_id;
+ return found;
+end $$;
+grant execute on function public.quizly_player_set_team(uuid,text,text) to anon,authenticated;
