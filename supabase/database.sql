@@ -12,6 +12,7 @@ create table if not exists public.quiz_games (
  created_at timestamptz not null default now()
 );
 alter table public.quiz_games drop column if exists host_token;
+alter table public.quiz_games add column if not exists revealed_answer jsonb;
 
 create table if not exists public.quiz_game_secrets (
  game_id uuid primary key references public.quiz_games(id) on delete cascade,
@@ -109,7 +110,12 @@ begin
  update quiz_games set
  status=coalesce(p_patch->>'status',status),
  current_question=coalesce((p_patch->>'current_question')::int,current_question),
- question_started_at=case when p_patch ? 'question_started_at' then (p_patch->>'question_started_at')::timestamptz else question_started_at end
+ question_started_at=case when p_patch ? 'question_started_at' then (p_patch->>'question_started_at')::timestamptz else question_started_at end,
+ revealed_answer=case
+   when p_patch->>'status'='reveal' then (select answer_keys->coalesce((p_patch->>'current_question')::int,current_question) from quiz_game_secrets where game_id=p_game_id)
+   when p_patch->>'status'='question' then null
+   else revealed_answer
+ end
  where id=p_game_id;
  return true;
 end $$;
