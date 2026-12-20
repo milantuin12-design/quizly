@@ -11,6 +11,8 @@ create table if not exists public.quiz_games (
  question_started_at timestamptz,
  created_at timestamptz not null default now()
 );
+alter table public.quiz_games drop column if exists host_token;
+
 create table if not exists public.quiz_game_secrets (
  game_id uuid primary key references public.quiz_games(id) on delete cascade,
  host_token_hash text not null,
@@ -78,6 +80,16 @@ begin
  return jsonb_build_object('id',v_id,'host_token',v_token);
 end $$;
 
+create or replace function public.quizly_host_get_keys(p_game_id uuid,p_token text)
+returns jsonb language plpgsql security definer set search_path=public as $
+declare v_keys jsonb;
+begin
+ select answer_keys into v_keys from quiz_game_secrets
+ where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex');
+ if v_keys is null then raise exception 'Geen hosttoegang'; end if;
+ return v_keys;
+end $;
+
 create or replace function public.quizly_join_game(p_code text,p_nickname text)
 returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_game quiz_games%rowtype; v_player uuid; v_token text:=encode(gen_random_bytes(32),'hex');
@@ -138,6 +150,7 @@ begin
 end $$;
 
 grant execute on function public.quizly_create_game(text,text,jsonb) to anon,authenticated;
+grant execute on function public.quizly_host_get_keys(uuid,text) to anon,authenticated;
 grant execute on function public.quizly_join_game(text,text) to anon,authenticated;
 grant execute on function public.quizly_host_update(uuid,text,jsonb) to anon,authenticated;
 grant execute on function public.quizly_submit_answer(uuid,uuid,text,integer,jsonb) to anon,authenticated;
