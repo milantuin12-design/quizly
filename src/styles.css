@@ -47,3 +47,9 @@
 @media(max-width:700px){.tv-question-area{padding-left:0!important;padding-top:100px!important}.tv-timer{top:12px;left:50%;transform:translateX(-50%);width:100px;height:80px;flex-direction:row;gap:6px;border-radius:14px}.tv-timer strong{font-size:34px}.tv-timer small,.tv-timer span{font-size:8px;letter-spacing:1px}}
 
 /* Build verification for the live quiz enhancements. */
+
+/* Expanded quiz media and presentation */
+.host-question-media,.tv-question-media,.player-question-media{display:block;max-width:min(100%,760px);max-height:42vh;object-fit:contain;margin:18px auto;border-radius:14px}
+.tv-question-media{max-height:48vh}
+.player-question-media{max-height:32vh}
+.slide-editor .helper-copy{font-size:11px;color:#938ba1;line-height:1.6}
