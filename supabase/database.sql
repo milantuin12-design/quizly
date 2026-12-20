@@ -72,9 +72,9 @@ returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_id uuid; v_token text:=encode(gen_random_bytes(32),'hex'); v_public jsonb; v_keys jsonb;
 begin
  if length(p_code)<>6 or jsonb_typeof(p_quiz)<>'array' or jsonb_array_length(p_quiz)=0 then raise exception 'Ongeldige quiz'; end if;
- select jsonb_agg(q - 'correct' - 'correctNumber' - 'example' - 'notes') ,
-        jsonb_agg(jsonb_build_object('type',q->>'type','correct',coalesce(q->'correct','[]'::jsonb),'correctNumber',q->'correctNumber','example',q->'example'))
- into v_public,v_keys from jsonb_array_elements(p_quiz) q;
+ select jsonb_agg(q - 'correct' - 'correctNumber' - 'example' - 'notes' order by ord),
+        jsonb_agg(jsonb_build_object('type',q->>'type','correct',coalesce(q->'correct','[]'::jsonb),'correctNumber',q->'correctNumber','example',q->'example') order by ord)
+ into v_public,v_keys from jsonb_array_elements(p_quiz) with ordinality as items(q,ord);
  insert into quiz_games(code,title,quiz) values(p_code,left(p_title,100),v_public) returning id into v_id;
  insert into quiz_game_secrets(game_id,host_token_hash,answer_keys) values(v_id,encode(digest(v_token,'sha256'),'hex'),v_keys);
  return jsonb_build_object('id',v_id,'host_token',v_token);
