@@ -1,5 +1,6 @@
 -- Quizly secure multiplayer schema. Run once in Supabase SQL Editor.
 create extension if not exists pgcrypto;
+create extension if not exists fuzzystrmatch;
 
 create table if not exists public.quiz_games (
  id uuid primary key default gen_random_uuid(),
@@ -24,9 +25,9 @@ create table if not exists public.quiz_players (
  game_id uuid not null references public.quiz_games(id) on delete cascade,
  nickname text not null check (char_length(nickname) between 1 and 20),
  score integer not null default 0,
- case_sensitive boolean not null default false,
- punctuation_sensitive boolean not null default false,
- dyslexia_mode boolean not null default false,
+ case_sensitive boolean default null,
+ punctuation_sensitive boolean default null,
+ dyslexia_mode boolean default null,
  joined_at timestamptz not null default now()
 );
 create table if not exists public.quiz_player_secrets (
@@ -77,7 +78,7 @@ declare v_id uuid; v_token text:=encode(gen_random_bytes(32),'hex'); v_public js
 begin
  if length(p_code)<>6 or jsonb_typeof(p_quiz)<>'array' or jsonb_array_length(p_quiz)=0 then raise exception 'Ongeldige quiz'; end if;
  select jsonb_agg(q - 'correct' - 'correctNumber' - 'example' - 'notes' order by ord),
-        jsonb_agg(jsonb_build_object('type',q->>'type','correct',coalesce(q->'correct','[]'::jsonb),'correctNumber',q->'correctNumber','example',q->'example') order by ord)
+        jsonb_agg(jsonb_build_object('type',q->>'type','correct',coalesce(q->'correct','[]'::jsonb),'correctNumber',q->'correctNumber','example',q->'example','caseSensitive',q->'caseSensitive','punctuationSensitive',q->'punctuationSensitive','dyslexiaMode',q->'dyslexiaMode') order by ord)
  into v_public,v_keys from jsonb_array_elements(p_quiz) with ordinality as items(q,ord);
  insert into quiz_games(code,title,quiz) values(p_code,left(p_title,100),v_public) returning id into v_id;
  insert into quiz_game_secrets(game_id,host_token_hash,answer_keys) values(v_id,encode(digest(v_token,'sha256'),'hex'),v_keys);
@@ -132,7 +133,7 @@ begin
  if v_game.status<>'question' or v_game.current_question<>p_question then raise exception 'Deze vraag is niet actief'; end if;
  select answer_keys->p_question into v_key from quiz_game_secrets where game_id=p_game_id;
  if v_key is null then raise exception 'Antwoordsleutel ontbreekt'; end if;
- select case_sensitive,punctuation_sensitive,dyslexia_mode into v_case,v_punct,v_dys from quiz_players where id=p_player_id and game_id=p_game_id;
+ select coalesce(case_sensitive,(v_game.quiz->p_question->>'caseSensitive')::boolean,false),coalesce(punctuation_sensitive,(v_game.quiz->p_question->>'punctuationSensitive')::boolean,false),coalesce(dyslexia_mode,(v_game.quiz->p_question->>'dyslexiaMode')::boolean,false) into v_case,v_punct,v_dys from quiz_players where id=p_player_id and game_id=p_game_id;
  if v_key->>'type' in ('multiple','multi','boolean') then
    v_ok := (select array_agg(value order by value) from jsonb_array_elements_text(case when jsonb_typeof(p_answer)='array' then p_answer else jsonb_build_array(p_answer) end))
        = (select array_agg(value order by value) from jsonb_array_elements_text(coalesce(v_key->'correct','[]'::jsonb)));
