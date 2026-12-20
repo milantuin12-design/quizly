@@ -1,7 +1,7 @@
 import React,{useEffect,useMemo,useState} from 'react';
 import {createClient} from '@supabase/supabase-js';
 import {Zap,Plus,Play,Users,Trophy,Clock3,Check,X,ChevronRight,ArrowLeft,Sparkles,Copy,Pencil,Trash2,LayoutDashboard,Gamepad2,LogIn,Monitor,Settings2,SkipForward,RotateCcw} from 'lucide-react';
-const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_ANON_KEY,db=url&&key?createClient(url,key):null;
+const url=import.meta.env.VITE_SUPABASE_URL,key=import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY||import.meta.env.VITE_SUPABASE_ANON_KEY,db=url&&key?createClient(url,key):null;
 const colors=['#7047eb','#16a6a1','#ef9d35','#e65383'],uid=()=>crypto.randomUUID(),pin=()=>String(Math.floor(100000+Math.random()*900000));
 const starter=[{type:'multiple',question:'Wat is de hoofdstad van Frankrijk?',answers:['Rome','Parijs','Madrid','Lissabon'],correct:[1],seconds:20,points:1000},{type:'boolean',question:'De aarde draait om de zon.',answers:['Waar','Niet waar'],correct:[0],seconds:15,points:1000},{type:'numberline',question:'Hoeveel planeten zijn er in ons zonnestelsel?',min:0,max:15,correctNumber:8,tolerance:0,seconds:20,points:1000}];
 const blank=()=>({type:'multiple',question:'',answers:['','','',''],correct:[0],seconds:20,points:1000});
