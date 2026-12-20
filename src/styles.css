@@ -14,3 +14,34 @@
 .tv-option-correct{outline:5px solid #fff;box-shadow:0 0 0 4px #19a66a,0 12px 28px #0002;transform:scale(1.025)}
 .tv-reveal-answer{margin:28px auto 0;padding:18px 26px;max-width:900px;border-radius:14px;background:#fff;color:#245b42;font-size:clamp(18px,2.4vw,30px);font-weight:900;text-align:center;box-shadow:0 8px 28px #0002}
 .player-result{gap:14px}.result-icon{width:76px;height:76px;border-radius:50%;display:grid;place-items:center;color:#fff}.result-icon svg{width:42px;height:42px}.result-icon.correct{background:#18a66a}.result-icon.incorrect{background:#e45469}.result-points{font-size:30px!important;font-weight:900;color:#7047eb!important;margin:0!important}.result-correct-answer,.result-total-score{width:min(440px,90vw);display:grid;gap:7px;padding:16px 20px;border-radius:14px;background:#fff;color:#322743;box-shadow:0 5px 20px #0001}.result-correct-answer small{font-size:10px;letter-spacing:1px;color:#8c829e;font-weight:900}.result-correct-answer strong{font-size:20px}.result-total-score{display:flex;justify-content:space-between;align-items:center;background:#f0ebff}.result-total-score strong{color:#7047eb;font-size:20px}.host-answer-results{margin-top:16px;padding:14px;border:1px solid #ece8f3;border-radius:12px;background:#faf9fd}.host-answer-results>b{font-size:10px;letter-spacing:1px;color:#786a91}.host-answer-row{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid #eeeaf4;font-size:12px}.host-answer-row:last-child{border:0}.host-answer-row span:last-child{font-weight:800;color:#6743d3}
+
+
+/* Quizly live review, slides, and clearer TV pacing */
+.add-options{display:flex;align-items:center;gap:7px;margin:12px 0 0;padding:10px 13px;border:1px dashed #cfc2f5;border-radius:9px;background:#f8f5ff;color:#7047eb;font-size:11px;font-weight:800;cursor:pointer}
+.grading-settings,.player-check-settings{display:grid;gap:8px;margin-top:12px;padding:12px;border-radius:10px;background:#f7f5fb}
+.grading-settings label,.player-check-settings label{display:flex;align-items:center;gap:7px;font-size:11px;color:#625775}
+.grading-settings input,.player-check-settings input{accent-color:#7047eb}
+.player-check-settings{grid-column:1/-1;margin:0;padding:8px}
+.player-check-settings label{font-size:9px}
+.host-answer-edit{align-items:center;flex-wrap:wrap}
+.host-answer-edit>div:first-child{display:grid;gap:4px;min-width:160px;flex:1}
+.host-answer-edit small{color:#81778e;overflow-wrap:anywhere}
+.host-answer-edit>div:last-child{display:flex;gap:6px;flex-wrap:wrap}
+.grade-good,.grade-bad{padding:8px 10px;border-radius:8px;font-size:10px;font-weight:800;cursor:pointer}
+.grade-good{background:#e5f8ef;color:#16865c}.grade-bad{background:#fff0f1;color:#cf4358}
+.tv-question-area{position:relative;padding-left:clamp(100px,13vw,190px)!important}
+.tv-timer{position:absolute;left:2vw;top:50%;transform:translateY(-50%);width:clamp(90px,11vw,155px);height:clamp(120px,16vw,205px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:24px;background:#fff;color:#7047eb;box-shadow:0 12px 45px #21133b25;z-index:2}
+.tv-timer small,.tv-timer span{font-size:clamp(9px,.9vw,13px);font-weight:900;letter-spacing:2px;color:#9386aa}
+.tv-timer strong{font:900 clamp(42px,6vw,76px)/1 Outfit;font-variant-numeric:tabular-nums}
+.tv-answer-counts{display:flex;justify-content:center;gap:clamp(20px,5vw,70px);margin:24px auto 0;font-size:clamp(19px,2.4vw,32px);font-weight:900}
+.tv-answer-counts span:first-child{color:#8cf0bc}.tv-answer-counts span:last-child{color:#ff9eae}
+.tv-break-score{width:min(650px,90%);margin:25px auto 0;padding:18px 24px;border-radius:18px;background:#fff;color:#34284a}
+.tv-break-score>b{display:block;margin-bottom:12px;color:#7047eb;font-size:14px;letter-spacing:2px}
+.tv-break-score .leader-row{color:#34284a;border-color:#eee}
+.tv-slide{width:min(1100px,90%);margin:auto;text-align:center}
+.tv-slide p{font-size:clamp(20px,3vw,38px);line-height:1.45;white-space:pre-wrap}
+.tv-slide img{display:block;max-width:min(760px,85%);max-height:48vh;object-fit:contain;margin:24px auto;border-radius:18px;box-shadow:0 14px 44px #0003}
+.slide-editor{display:grid;gap:12px}
+.player-slide-notice{background:linear-gradient(135deg,#7047eb,#a45be8);color:white}
+.player-slide-notice p{font-size:22px;font-weight:800}
+@media(max-width:700px){.tv-question-area{padding-left:0!important;padding-top:100px!important}.tv-timer{top:12px;left:50%;transform:translateX(-50%);width:100px;height:80px;flex-direction:row;gap:6px;border-radius:14px}.tv-timer strong{font-size:34px}.tv-timer small,.tv-timer span{font-size:8px;letter-spacing:1px}}
