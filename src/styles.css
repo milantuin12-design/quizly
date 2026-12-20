@@ -45,3 +45,5 @@
 .player-slide-notice{background:linear-gradient(135deg,#7047eb,#a45be8);color:white}
 .player-slide-notice p{font-size:22px;font-weight:800}
 @media(max-width:700px){.tv-question-area{padding-left:0!important;padding-top:100px!important}.tv-timer{top:12px;left:50%;transform:translateX(-50%);width:100px;height:80px;flex-direction:row;gap:6px;border-radius:14px}.tv-timer strong{font-size:34px}.tv-timer small,.tv-timer span{font-size:8px;letter-spacing:1px}}
+
+/* Build verification for the live quiz enhancements. */
