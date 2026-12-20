@@ -47,3 +47,5 @@
 @media(max-width:700px){.tv-question-area{padding-left:0!important;padding-top:100px!important}.tv-timer{top:12px;left:50%;transform:translateX(-50%);width:100px;height:80px;flex-direction:row;gap:6px;border-radius:14px}.tv-timer strong{font-size:34px}.tv-timer small,.tv-timer span{font-size:8px;letter-spacing:1px}}
 
 /* Build verification for the live quiz enhancements. */
+
+.library-tools{display:flex;gap:12px;align-items:center;margin:18px 0 14px}.library-tools>input{flex:1;min-width:180px;border:1px solid #e8e3f0;border-radius:10px;padding:12px 14px;font:inherit;background:#fff}.library-tools label{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #e8e3f0;border-radius:10px;color:#625778;font-weight:700;font-size:12px;background:#fff}.library-tools label:hover{border-color:#a98af8}@media(max-width:600px){.library-tools{align-items:stretch;flex-direction:column}.library-tools label{min-height:42px}}
