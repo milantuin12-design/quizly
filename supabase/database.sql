@@ -30,6 +30,10 @@ create table if not exists public.quiz_players (
  dyslexia_mode boolean default null,
  joined_at timestamptz not null default now()
 );
+alter table public.quiz_players add column if not exists case_sensitive boolean default null;
+alter table public.quiz_players add column if not exists punctuation_sensitive boolean default null;
+alter table public.quiz_players add column if not exists dyslexia_mode boolean default null;
+
 create table if not exists public.quiz_player_secrets (
  player_id uuid primary key references public.quiz_players(id) on delete cascade,
  token_hash text not null
