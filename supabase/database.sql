@@ -68,7 +68,7 @@ revoke insert, update, delete on public.quiz_games, public.quiz_players, public.
 grant select on public.quiz_games, public.quiz_players, public.quiz_answers to anon, authenticated;
 
 create or replace function public.quizly_create_game(p_code text,p_title text,p_quiz jsonb)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $
 declare v_id uuid; v_token text:=encode(gen_random_bytes(32),'hex'); v_public jsonb; v_keys jsonb;
 begin
  if length(p_code)<>6 or jsonb_typeof(p_quiz)<>'array' or jsonb_array_length(p_quiz)=0 then raise exception 'Ongeldige quiz'; end if;
@@ -81,7 +81,7 @@ begin
 end $$;
 
 create or replace function public.quizly_host_get_keys(p_game_id uuid,p_token text)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $
 declare v_keys jsonb;
 begin
  select answer_keys into v_keys from quiz_game_secrets
@@ -91,7 +91,7 @@ begin
 end $$;
 
 create or replace function public.quizly_join_game(p_code text,p_nickname text)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $
 declare v_game quiz_games%rowtype; v_player uuid; v_token text:=encode(gen_random_bytes(32),'hex');
 begin
  select * into v_game from quiz_games where code=p_code and status<>'finished';
@@ -103,7 +103,7 @@ begin
 end $$;
 
 create or replace function public.quizly_host_update(p_game_id uuid,p_token text,p_patch jsonb)
-returns boolean language plpgsql security definer set search_path=public as $$
+returns boolean language plpgsql security definer set search_path=public,extensions as $
 begin
  if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
  update quiz_games set
@@ -115,7 +115,7 @@ begin
 end $$;
 
 create or replace function public.quizly_submit_answer(p_game_id uuid,p_player_id uuid,p_token text,p_question integer,p_answer jsonb)
-returns jsonb language plpgsql security definer set search_path=public as $$
+returns jsonb language plpgsql security definer set search_path=public,extensions as $
 declare v_game quiz_games%rowtype; v_key jsonb; v_ok boolean:=false; v_elapsed integer; v_points integer:=0; v_max integer;
 begin
  if not exists(select 1 from quiz_player_secrets where player_id=p_player_id and token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Spelersessie ongeldig'; end if;
@@ -142,7 +142,7 @@ begin
 end $$;
 
 create or replace function public.quizly_host_edit_player(p_game_id uuid,p_token text,p_player_id uuid,p_nickname text,p_score integer)
-returns boolean language plpgsql security definer set search_path=public as $$
+returns boolean language plpgsql security definer set search_path=public,extensions as $
 begin
  if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
  update quiz_players set nickname=left(trim(p_nickname),20),score=greatest(0,least(10000000,p_score)) where id=p_player_id and game_id=p_game_id;
