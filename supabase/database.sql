@@ -30,7 +30,6 @@ create table if not exists public.quiz_players (
  dyslexia_mode boolean default null,
  joined_at timestamptz not null default now()
 );
-alter table public.quiz_answers add column if not exists graded boolean not null default true;
 alter table public.quiz_players add column if not exists case_sensitive boolean default null;
 alter table public.quiz_players add column if not exists punctuation_sensitive boolean default null;
 alter table public.quiz_players add column if not exists dyslexia_mode boolean default null;
@@ -52,6 +51,7 @@ create table if not exists public.quiz_answers (
  created_at timestamptz not null default now(),
  unique(game_id,player_id,question_index)
 );
+alter table public.quiz_answers add column if not exists graded boolean not null default true;
 
 alter table public.quiz_games enable row level security;
 alter table public.quiz_players enable row level security;
