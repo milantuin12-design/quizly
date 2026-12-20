@@ -202,7 +202,7 @@ create or replace function public.quizly_host_set_player_options(
 ) returns boolean language plpgsql security definer set search_path=public,extensions as $$
 begin
  if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
- update quiz_players set case_sensitive=coalesce(p_case_sensitive,false),punctuation_sensitive=coalesce(p_punctuation_sensitive,false),dyslexia_mode=coalesce(p_dyslexia_mode,false)
+ update quiz_players set case_sensitive=p_case_sensitive,punctuation_sensitive=p_punctuation_sensitive,dyslexia_mode=p_dyslexia_mode
  where id=p_player_id and game_id=p_game_id;
  return found;
 end $$;
