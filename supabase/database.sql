@@ -233,3 +233,13 @@ begin
  return found;
 end $$;
 grant execute on function public.quizly_player_set_team(uuid,text,text) to anon,authenticated;
+
+-- Host kan een speler veilig uit een lopend spel verwijderen.
+create or replace function public.quizly_host_remove_player(p_game_id uuid,p_token text,p_player_id uuid)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+begin
+ if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
+ delete from quiz_players where id=p_player_id and game_id=p_game_id;
+ return found;
+end $$;
+grant execute on function public.quizly_host_remove_player(uuid,text,uuid) to anon,authenticated;
