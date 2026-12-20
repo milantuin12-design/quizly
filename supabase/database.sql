@@ -24,6 +24,9 @@ create table if not exists public.quiz_players (
  game_id uuid not null references public.quiz_games(id) on delete cascade,
  nickname text not null check (char_length(nickname) between 1 and 20),
  score integer not null default 0,
+ case_sensitive boolean not null default false,
+ punctuation_sensitive boolean not null default false,
+ dyslexia_mode boolean not null default false,
  joined_at timestamptz not null default now()
 );
 create table if not exists public.quiz_player_secrets (
@@ -122,24 +125,35 @@ end $$;
 
 create or replace function public.quizly_submit_answer(p_game_id uuid,p_player_id uuid,p_token text,p_question integer,p_answer jsonb)
 returns jsonb language plpgsql security definer set search_path=public,extensions as $$
-declare v_game quiz_games%rowtype; v_key jsonb; v_ok boolean:=false; v_elapsed integer; v_points integer:=0; v_max integer;
+declare v_game quiz_games%rowtype; v_key jsonb; v_ok boolean:=false; v_elapsed integer; v_points integer:=0; v_max integer; v_case boolean:=false; v_punct boolean:=false; v_dys boolean:=false; v_expected text; v_given text;
 begin
  if not exists(select 1 from quiz_player_secrets where player_id=p_player_id and token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Spelersessie ongeldig'; end if;
  select * into v_game from quiz_games where id=p_game_id;
  if v_game.status<>'question' or v_game.current_question<>p_question then raise exception 'Deze vraag is niet actief'; end if;
  select answer_keys->p_question into v_key from quiz_game_secrets where game_id=p_game_id;
  if v_key is null then raise exception 'Antwoordsleutel ontbreekt'; end if;
+ select case_sensitive,punctuation_sensitive,dyslexia_mode into v_case,v_punct,v_dys from quiz_players where id=p_player_id and game_id=p_game_id;
  if v_key->>'type' in ('multiple','multi','boolean') then
    v_ok := (select array_agg(value order by value) from jsonb_array_elements_text(case when jsonb_typeof(p_answer)='array' then p_answer else jsonb_build_array(p_answer) end))
        = (select array_agg(value order by value) from jsonb_array_elements_text(coalesce(v_key->'correct','[]'::jsonb)));
  elsif v_key->>'type' in ('number','numberline') then
    v_ok := abs((p_answer#>>'{}')::numeric - (v_key->>'correctNumber')::numeric) <= coalesce((v_game.quiz->p_question->>'tolerance')::numeric,0);
- elsif v_key->>'type'='short' then
-   v_ok := lower(trim(p_answer#>>'{}'))=lower(trim(coalesce(v_key->>'example','')));
+ elsif v_key->>'type' in ('short','manual') then
+   v_given:=trim(coalesce(p_answer#>>'{}',''));
+   v_expected:=trim(coalesce(v_key->>'example',''));
+   if not v_case then v_given:=lower(v_given); v_expected:=lower(v_expected); end if;
+   if not v_punct then
+     v_given:=regexp_replace(v_given,'[[:punct:][:space:]]','','g');
+     v_expected:=regexp_replace(v_expected,'[[:punct:][:space:]]','','g');
+   end if;
+   if v_key->>'type'='manual' then v_ok:=false;
+   elsif v_dys and length(v_expected)>0 then
+     v_ok:=levenshtein(v_given,v_expected)<=floor(length(v_expected)*0.5);
+   else v_ok:=v_given=v_expected; end if;
  end if;
  v_elapsed:=greatest(0,extract(epoch from (now()-v_game.question_started_at))*1000)::int;
  v_max:=coalesce((v_game.quiz->p_question->>'points')::int,1000);
- if v_ok then v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if;
+ if v_ok and v_key->>'type'<>'manual' then v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if;
  insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms)
  values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed)
  on conflict(game_id,player_id,question_index) do nothing;
@@ -171,3 +185,32 @@ exception when duplicate_object then null; end $$;
 do $$ begin
  alter publication supabase_realtime add table public.quiz_answers;
 exception when duplicate_object then null; end $$;
+
+
+-- Per-speler nakijkinstellingen. Alleen de host kan deze wijzigen.
+create or replace function public.quizly_host_set_player_options(
+ p_game_id uuid,p_token text,p_player_id uuid,p_case_sensitive boolean,p_punctuation_sensitive boolean,p_dyslexia_mode boolean
+) returns boolean language plpgsql security definer set search_path=public as $$
+begin
+ if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
+ update quiz_players set case_sensitive=coalesce(p_case_sensitive,false),punctuation_sensitive=coalesce(p_punctuation_sensitive,false),dyslexia_mode=coalesce(p_dyslexia_mode,false)
+ where id=p_player_id and game_id=p_game_id;
+ return found;
+end $$;
+
+-- Host kan een open antwoord per speler beoordelen of achteraf corrigeren.
+create or replace function public.quizly_host_grade_answer(
+ p_game_id uuid,p_token text,p_player_id uuid,p_question integer,p_correct boolean,p_points integer
+) returns boolean language plpgsql security definer set search_path=public as $$
+declare v_old integer; v_new integer:=greatest(0,least(10000,coalesce(p_points,0)));
+begin
+ if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
+ select points into v_old from quiz_answers where game_id=p_game_id and player_id=p_player_id and question_index=p_question for update;
+ if not found then raise exception 'Antwoord niet gevonden'; end if;
+ if not coalesce(p_correct,false) then v_new:=0; end if;
+ update quiz_answers set correct=coalesce(p_correct,false),points=v_new where game_id=p_game_id and player_id=p_player_id and question_index=p_question;
+ update quiz_players set score=greatest(0,score-coalesce(v_old,0)+v_new) where id=p_player_id and game_id=p_game_id;
+ return true;
+end $$;
+grant execute on function public.quizly_host_set_player_options(uuid,text,uuid,boolean,boolean,boolean) to anon,authenticated;
+grant execute on function public.quizly_host_grade_answer(uuid,text,uuid,integer,boolean,integer) to anon,authenticated;
