@@ -3,7 +3,9 @@
 Quizly is een Nederlandstalige live-quizwebsite met een host-dashboard, een apart tv-scherm en een spelersscherm voor telefoons.
 
 ## Functies in deze versie
-- Kahoot-geïnspireerde quizmaker met links een aanklikbare vragenlijst en knoppen om direct nieuwe vraagtypen toe te voegen.\n- Per vraag een apart bewerkingsscherm met meerkeuze, meerdere juiste antwoorden, waar/niet waar, getallenlijn, getal invoeren en open vraag.\n- Privénotities per vraag voor de host. Deze notities worden niet opgenomen in de quizdata die naar spelers wordt verstuurd; de host ziet de notitie bij de huidige en volgende vraag. Notities blijven lokaal bij de hostbrowser opgeslagen.
+- Kahoot-geïnspireerde quizmaker met links een aanklikbare vragenlijst en knoppen om direct nieuwe vraagtypen toe te voegen.
+- Per vraag een apart bewerkingsscherm met meerkeuze, meerdere juiste antwoorden, waar/niet waar, getallenlijn, getal invoeren en open vraag.
+- Privénotities per vraag voor de host. Deze notities worden niet opgenomen in de quizdata die naar spelers wordt verstuurd; de host ziet de notitie bij de huidige en volgende vraag. Notities blijven lokaal bij de hostbrowser opgeslagen.
 - Instelbare vraagduur en punten per vraag.
 - Snelheidsscore: een goed antwoord levert meer punten op als het sneller wordt ingestuurd.
 - Quizbibliotheek wordt lokaal in de browser bewaard.
