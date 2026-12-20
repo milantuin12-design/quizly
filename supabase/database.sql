@@ -160,7 +160,7 @@ begin
  end if;
  v_elapsed:=greatest(0,extract(epoch from (now()-v_game.question_started_at))*1000)::int;
  v_max:=coalesce((v_game.quiz->p_question->>'points')::int,1000);
- if v_ok and v_key->>'type'<>'manual' then v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if;
+ if v_ok and v_key->>'type'<>'manual' then if v_dys then v_points:=v_max; else v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if; end if;
  insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms,graded)
  values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed,v_key->>'type'<>'manual')
  on conflict(game_id,player_id,question_index) do nothing;
