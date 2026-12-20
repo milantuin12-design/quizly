@@ -81,14 +81,14 @@ begin
 end $$;
 
 create or replace function public.quizly_host_get_keys(p_game_id uuid,p_token text)
-returns jsonb language plpgsql security definer set search_path=public as $
+returns jsonb language plpgsql security definer set search_path=public as $$
 declare v_keys jsonb;
 begin
  select answer_keys into v_keys from quiz_game_secrets
  where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex');
  if v_keys is null then raise exception 'Geen hosttoegang'; end if;
  return v_keys;
-end $;
+end $$;
 
 create or replace function public.quizly_join_game(p_code text,p_nickname text)
 returns jsonb language plpgsql security definer set search_path=public as $$
