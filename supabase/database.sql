@@ -30,6 +30,7 @@ create table if not exists public.quiz_players (
  dyslexia_mode boolean default null,
  joined_at timestamptz not null default now()
 );
+alter table public.quiz_answers add column if not exists graded boolean not null default true;
 alter table public.quiz_players add column if not exists case_sensitive boolean default null;
 alter table public.quiz_players add column if not exists punctuation_sensitive boolean default null;
 alter table public.quiz_players add column if not exists dyslexia_mode boolean default null;
@@ -47,6 +48,7 @@ create table if not exists public.quiz_answers (
  correct boolean not null default false,
  points integer not null default 0,
  elapsed_ms integer not null default 0,
+ graded boolean not null default true,
  created_at timestamptz not null default now(),
  unique(game_id,player_id,question_index)
 );
@@ -152,15 +154,15 @@ begin
      v_expected:=regexp_replace(v_expected,'[[:punct:][:space:]]','','g');
    end if;
    if v_key->>'type'='manual' then v_ok:=false;
-   elsif v_dys and length(v_expected)>0 then
+   elsif v_dys and length(v_expected)>0 and length(v_expected)<=255 and length(v_given)<=255 then
      v_ok:=levenshtein(v_given,v_expected)<=floor(length(v_expected)*0.5);
    else v_ok:=v_given=v_expected; end if;
  end if;
  v_elapsed:=greatest(0,extract(epoch from (now()-v_game.question_started_at))*1000)::int;
  v_max:=coalesce((v_game.quiz->p_question->>'points')::int,1000);
  if v_ok and v_key->>'type'<>'manual' then v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if;
- insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms)
- values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed)
+ insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms,graded)
+ values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed,v_key->>'type'<>'manual')
  on conflict(game_id,player_id,question_index) do nothing;
  if found then update quiz_players set score=score+v_points where id=p_player_id; end if;
  return jsonb_build_object('correct',v_ok,'points',v_points);
@@ -213,7 +215,7 @@ begin
  select points into v_old from quiz_answers where game_id=p_game_id and player_id=p_player_id and question_index=p_question for update;
  if not found then raise exception 'Antwoord niet gevonden'; end if;
  if not coalesce(p_correct,false) then v_new:=0; end if;
- update quiz_answers set correct=coalesce(p_correct,false),points=v_new where game_id=p_game_id and player_id=p_player_id and question_index=p_question;
+ update quiz_answers set correct=coalesce(p_correct,false),points=v_new,graded=true where game_id=p_game_id and player_id=p_player_id and question_index=p_question;
  update quiz_players set score=greatest(0,score-coalesce(v_old,0)+v_new) where id=p_player_id and game_id=p_game_id;
  return true;
 end $$;
