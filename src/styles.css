@@ -48,4 +48,22 @@
 
 /* Build verification for the live quiz enhancements. */
 
-.library-tools{display:flex;gap:12px;align-items:center;margin:18px 0 14px}.library-tools>input{flex:1;min-width:180px;border:1px solid #e8e3f0;border-radius:10px;padding:12px 14px;font:inherit;background:#fff}.library-tools label{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:10px 14px;border:1px solid #e8e3f0;border-radius:10px;color:#625778;font-weight:700;font-size:12px;background:#fff}.library-tools label:hover{border-color:#a98af8}@media(max-width:600px){.library-tools{align-items:stretch;flex-direction:column}.library-tools label{min-height:42px}}
+/* Expanded quiz media and presentation */
+.host-question-media,.tv-question-media,.player-question-media{display:block;max-width:min(100%,760px);max-height:42vh;object-fit:contain;margin:18px auto;border-radius:14px}
+.tv-question-media{max-height:48vh}
+.player-question-media{max-height:32vh}
+.slide-editor .helper-copy{font-size:11px;color:#938ba1;line-height:1.6}
+
+.library-tools{display:flex;gap:12px;align-items:center;margin:0 0 14px}
+.library-tools>input{flex:1;min-width:0;border:1px solid #e9e5ef;background:white;border-radius:9px;padding:12px 14px;font-size:12px;outline:none}
+.import-quiz-button{background:#f0ebff;color:#6840df;border-radius:9px;padding:12px 15px;font-size:11px;font-weight:700;cursor:pointer}
+.import-quiz-button input{display:none}
+.question-bank-quick{display:grid;gap:6px;padding:10px;background:#faf9fd;border:1px solid #efebf5;border-radius:9px;margin:10px 0}
+.question-bank-quick small{font-size:9px;font-weight:800;letter-spacing:1px;color:#a49bb7}
+.question-bank-quick button{display:flex;justify-content:space-between;align-items:center;background:white;border:1px solid #eeeaf4;border-radius:7px;padding:8px;font-size:10px;color:#615673;text-align:left}
+.team-leaderboard{margin:14px auto 0;max-width:560px;background:#ffffff12;border:1px solid #ffffff24;border-radius:12px;padding:14px;text-align:left}
+.team-leaderboard>b{font-size:10px;letter-spacing:1px;color:#c5b6e5}
+.team-leaderboard .leader-row{color:white}
+.player-edit-fields em{font-style:normal;color:#8e7ad0;font-size:10px}
+.join-card select{border:1px solid #e9e5ef;border-radius:8px;padding:11px 12px;color:#332b45;font-size:11px;background:white;width:100%}
+@media(max-width:600px){.library-tools{align-items:stretch;flex-direction:column}.import-quiz-button{text-align:center}}
