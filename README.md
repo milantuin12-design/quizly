@@ -1,37 +1,41 @@
 # Quizly
 
-Quizly is een Nederlandstalige live-quizwebsite met een host-dashboard, een apart tv-scherm en een spelersscherm voor telefoons.
+Quizly is een Nederlandstalige live-quizwebsite met een quizmaker, host-dashboard, tv-scherm en spelersscherm voor telefoons.
 
-## Functies in deze versie
-- Kahoot-geïnspireerde quizmaker met links een aanklikbare vragenlijst en knoppen om direct nieuwe vraagtypen toe te voegen.
-- Per vraag een apart bewerkingsscherm met meerkeuze, meerdere juiste antwoorden, waar/niet waar, getallenlijn, getal invoeren en open vraag.
-- Privénotities per vraag voor de host. Deze notities worden niet opgenomen in de quizdata die naar spelers wordt verstuurd; de host ziet de notitie bij de huidige en volgende vraag. Notities blijven lokaal bij de hostbrowser opgeslagen.
-- Instelbare vraagduur en punten per vraag.
-- Snelheidsscore: een goed antwoord levert meer punten op als het sneller wordt ingestuurd.
-- Quizbibliotheek wordt lokaal in de browser bewaard.
-- Host-dashboard met spelcode, live spelerslijst, spelersnamen en scores bewerken, antwoorden tellen, antwoorden onthullen, volgende vraag starten en preview van volgende vraag + antwoord.
+## Functies
+- Quizbibliotheek en quiz-editor.
+- Vraagtypen: meerkeuze, meerdere juiste antwoorden, waar/niet waar, getallenlijn, getal invoeren en open vraag.
+- Instelbare antwoordtijd en maximumscore per vraag.
+- Snelheidsscore: sneller goed antwoorden levert meer punten op.
+- Privénotities per vraag; deze worden niet aan spelers doorgegeven.
+- Hostscherm met spelcode, spelerslijst, spelersbeheer, antwoordtelling, vraagbediening en preview van de volgende vraag.
 - Apart tv-scherm via `?screen=tv&code=123456`.
 - Spelerscherm via `?screen=play&code=123456`.
-- Supabase Realtime synchronisatie voor games, spelers en antwoorden.
+- Supabase Realtime voor de live synchronisatie.
+- Antwoordsleutels en host-/spelertokens worden in afgeschermde tabellen bewaard. Antwoorden en scores worden via databasefuncties gecontroleerd en berekend.
 
-## Lokaal starten
+## Supabase instellen (eenmalig)
+1. Open je Quizly-project in Supabase.
+2. Open **SQL Editor** → **New query**.
+3. Open `supabase/database.sql` in deze repository.
+4. Kopieer het volledige SQL-bestand, plak het in de query en klik **Run**.
+5. Herlaad Quizly. Maak een testquiz, start als host en doe met een tweede apparaat mee.
+
+Het SQL-script maakt de tabellen, beveiligingsregels en RPC-functies aan. De frontend gebruikt deze functies voor het maken van spellen, deelnemen, hostbediening en scoreverwerking. Deel nooit een databasewachtwoord of Supabase secret/service-role key.
+
+## Lokaal ontwikkelen
 ```bash
 npm install
 cp .env.example .env
 npm run dev
 ```
-Vul in `.env` je eigen Supabase project URL en publishable key in:
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-Voer daarna `supabase/database.sql` uit in de SQL Editor van je Supabase-project.
-
-## Belangrijk: backend-configuratie en beveiliging
-De frontend is gekoppeld aan het Quizly Supabase-project via `.env.production`. De multiplayer werkt pas nadat het databaseschema in Supabase is aangemaakt. Er is nog geen website-hosting of publiek domein geconfigureerd.
-
-**Dit is nog geen productiebeveiligde publieke quizdienst.** LET OP: het huidige SQL-bestand gebruikt tijdelijk open anon policies om de prototype-flow te laten werken. Daarmee kunnen bezoekers databasegegevens lezen en wijzigen. Voer dit schema nog niet uit en zet Quizly nog niet publiek live totdat de RLS-regels en server-side scoreverwerking zijn aangescherpt. Voor productie moeten host-authenticatie, afgeschermde antwoorden en server-side scoring/RPC's worden toegevoegd voordat je de website publiek openzet.
+Stel in `.env` de variabelen `VITE_SUPABASE_URL` en `VITE_SUPABASE_PUBLISHABLE_KEY` in.
 
 ## Build
 ```bash
 npm run build
 ```
+
+## Hosting
+De Supabase-projectconfiguratie staat in `.env.production`. De website moet nog bij een hostingprovider worden gepubliceerd; een geslaagde GitHub Actions-build is nog geen live website.
