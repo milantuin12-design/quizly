@@ -1,27 +1,35 @@
 # Quizly
 
-Quizly is een Dutch-first quiz platform prototype inspired by live hosted quiz games.
+Quizly is een Nederlandstalige live-quizwebsite met een host-dashboard, een apart tv-scherm en een spelersscherm voor telefoons.
 
-## Included in this first version
-- Responsive dashboard and quiz library
-- Quiz editor with multiple choice, true/false, multiple-answer (basic) and open-answer question types
-- Host lobby with a six-digit game code
-- Host presentation flow, answer reveal and demo results
-- Responsive layout for desktop, tablet and mobile
+## Functies in deze versie
+- Quizmaker met meerkeuze, meerdere juiste antwoorden, waar/niet waar, getallenlijn, getal invoeren en open vraag.
+- Instelbare vraagduur en punten per vraag.
+- Snelheidsscore: een goed antwoord levert meer punten op als het sneller wordt ingestuurd.
+- Quizbibliotheek wordt lokaal in de browser bewaard.
+- Host-dashboard met spelcode, live spelerslijst, spelersnamen en scores bewerken, antwoorden tellen, antwoorden onthullen, volgende vraag starten en preview van volgende vraag + antwoord.
+- Apart tv-scherm via `?screen=tv&code=123456`.
+- Spelerscherm via `?screen=play&code=123456`.
+- Supabase Realtime synchronisatie voor games, spelers en antwoorden.
 
-## Run locally
+## Lokaal starten
 ```bash
 npm install
+cp .env.example .env
 npm run dev
 ```
+Vul in `.env` je eigen Supabase project URL en anon key in:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_ANON_KEY`
+
+Voer daarna `supabase/database.sql` uit in de SQL Editor van je Supabase-project.
+
+## Belangrijk: backend-configuratie en beveiliging
+De frontend en database-integratie zijn voorbereid, maar deze repository bevat geen Supabase-projectsleutels. De multiplayer werkt dus pas nadat je je eigen Supabase-project koppelt en het SQL-bestand uitvoert. Er is nog geen website-hosting of publiek domein geconfigureerd.
+
+**Dit is nog geen productiebeveiligde publieke quizdienst.** Het meegeleverde SQL-bestand gebruikt eenvoudige open anon policies om de prototype-flow te laten werken. Daarmee kunnen anonieme bezoekers databasegegevens lezen en wijzigen; gebruik dit niet voor vertrouwelijke gegevens of een grootschalige openbare lancering. Voor productie moeten host-authenticatie, afgeschermde antwoorden en server-side scoring/RPC's worden toegevoegd voordat je de website publiek openzet.
 
 ## Build
 ```bash
 npm run build
 ```
-
-## Important prototype note
-The current version is a frontend prototype. Quiz data is held in React state and the host lobby is not yet connected to players across devices. A realtime backend (for example Supabase Realtime with persistent quiz/session tables and server-side scoring) is required before public multiplayer games can work.
-
-## Next milestone
-Add authentication, persistent quiz storage, realtime game rooms, player presence, synchronized question timers, answer collection, scoring and a live leaderboard.
