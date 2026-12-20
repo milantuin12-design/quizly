@@ -1,5 +1,6 @@
--- Quizly database schema. Run this in Supabase SQL Editor.
+-- Quizly secure multiplayer schema. Run once in Supabase SQL Editor.
 create extension if not exists pgcrypto;
+
 create table if not exists public.quiz_games (
  id uuid primary key default gen_random_uuid(),
  code text not null unique,
@@ -8,15 +9,23 @@ create table if not exists public.quiz_games (
  status text not null default 'lobby' check (status in ('lobby','question','reveal','finished')),
  current_question integer not null default 0,
  question_started_at timestamptz,
- host_token text not null,
  created_at timestamptz not null default now()
+);
+create table if not exists public.quiz_game_secrets (
+ game_id uuid primary key references public.quiz_games(id) on delete cascade,
+ host_token_hash text not null,
+ answer_keys jsonb not null
 );
 create table if not exists public.quiz_players (
  id uuid primary key default gen_random_uuid(),
  game_id uuid not null references public.quiz_games(id) on delete cascade,
- nickname text not null,
+ nickname text not null check (char_length(nickname) between 1 and 20),
  score integer not null default 0,
  joined_at timestamptz not null default now()
+);
+create table if not exists public.quiz_player_secrets (
+ player_id uuid primary key references public.quiz_players(id) on delete cascade,
+ token_hash text not null
 );
 create table if not exists public.quiz_answers (
  id uuid primary key default gen_random_uuid(),
@@ -30,19 +39,116 @@ create table if not exists public.quiz_answers (
  created_at timestamptz not null default now(),
  unique(game_id,player_id,question_index)
 );
+
 alter table public.quiz_games enable row level security;
 alter table public.quiz_players enable row level security;
 alter table public.quiz_answers enable row level security;
--- Public game discovery and realtime updates. Host token is used by the app for host-only updates.
-create policy "games public read" on public.quiz_games for select to anon, authenticated using (true);
-create policy "games public create" on public.quiz_games for insert to anon, authenticated with check (true);
-create policy "games host update" on public.quiz_games for update to anon, authenticated using (true) with check (true);
-create policy "players public read" on public.quiz_players for select to anon, authenticated using (true);
-create policy "players can join" on public.quiz_players for insert to anon, authenticated with check (true);
-create policy "players can be managed" on public.quiz_players for update to anon, authenticated using (true) with check (true);
-create policy "answers public read" on public.quiz_answers for select to anon, authenticated using (true);
-create policy "answers can submit" on public.quiz_answers for insert to anon, authenticated with check (true);
-create policy "answers can update" on public.quiz_answers for update to anon, authenticated using (true) with check (true);
-alter publication supabase_realtime add table public.quiz_games;
-alter publication supabase_realtime add table public.quiz_players;
-alter publication supabase_realtime add table public.quiz_answers;
+alter table public.quiz_game_secrets enable row level security;
+alter table public.quiz_player_secrets enable row level security;
+drop policy if exists "games public read" on public.quiz_games;
+drop policy if exists "games public create" on public.quiz_games;
+drop policy if exists "games host update" on public.quiz_games;
+drop policy if exists "players public read" on public.quiz_players;
+drop policy if exists "players can join" on public.quiz_players;
+drop policy if exists "players can be managed" on public.quiz_players;
+drop policy if exists "answers public read" on public.quiz_answers;
+drop policy if exists "answers can submit" on public.quiz_answers;
+drop policy if exists "answers can update" on public.quiz_answers;
+drop policy if exists "games readable" on public.quiz_games;
+drop policy if exists "players readable" on public.quiz_players;
+drop policy if exists "answers readable" on public.quiz_answers;
+create policy "games readable" on public.quiz_games for select to anon, authenticated using (true);
+create policy "players readable" on public.quiz_players for select to anon, authenticated using (true);
+create policy "answers readable" on public.quiz_answers for select to anon, authenticated using (true);
+-- No direct anon writes. All mutations go through the security-definer RPCs below.
+revoke all on public.quiz_game_secrets, public.quiz_player_secrets from anon, authenticated;
+revoke insert, update, delete on public.quiz_games, public.quiz_players, public.quiz_answers from anon, authenticated;
+grant select on public.quiz_games, public.quiz_players, public.quiz_answers to anon, authenticated;
+
+create or replace function public.quizly_create_game(p_code text,p_title text,p_quiz jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_id uuid; v_token text:=encode(gen_random_bytes(32),'hex'); v_public jsonb; v_keys jsonb;
+begin
+ if length(p_code)<>6 or jsonb_typeof(p_quiz)<>'array' or jsonb_array_length(p_quiz)=0 then raise exception 'Ongeldige quiz'; end if;
+ select jsonb_agg(q - 'correct' - 'correctNumber' - 'example' - 'notes') ,
+        jsonb_agg(jsonb_build_object('type',q->>'type','correct',coalesce(q->'correct','[]'::jsonb),'correctNumber',q->'correctNumber','example',q->'example'))
+ into v_public,v_keys from jsonb_array_elements(p_quiz) q;
+ insert into quiz_games(code,title,quiz) values(p_code,left(p_title,100),v_public) returning id into v_id;
+ insert into quiz_game_secrets(game_id,host_token_hash,answer_keys) values(v_id,encode(digest(v_token,'sha256'),'hex'),v_keys);
+ return jsonb_build_object('id',v_id,'host_token',v_token);
+end $$;
+
+create or replace function public.quizly_join_game(p_code text,p_nickname text)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_game quiz_games%rowtype; v_player uuid; v_token text:=encode(gen_random_bytes(32),'hex');
+begin
+ select * into v_game from quiz_games where code=p_code and status<>'finished';
+ if not found then raise exception 'Spel niet gevonden'; end if;
+ if (select count(*) from quiz_players where game_id=v_game.id)>=100 then raise exception 'Dit spel zit vol'; end if;
+ insert into quiz_players(game_id,nickname) values(v_game.id,left(trim(p_nickname),20)) returning id into v_player;
+ insert into quiz_player_secrets(player_id,token_hash) values(v_player,encode(digest(v_token,'sha256'),'hex'));
+ return jsonb_build_object('player_id',v_player,'player_token',v_token,'game_id',v_game.id);
+end $$;
+
+create or replace function public.quizly_host_update(p_game_id uuid,p_token text,p_patch jsonb)
+returns boolean language plpgsql security definer set search_path=public as $$
+begin
+ if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
+ update quiz_games set
+ status=coalesce(p_patch->>'status',status),
+ current_question=coalesce((p_patch->>'current_question')::int,current_question),
+ question_started_at=case when p_patch ? 'question_started_at' then (p_patch->>'question_started_at')::timestamptz else question_started_at end
+ where id=p_game_id;
+ return true;
+end $$;
+
+create or replace function public.quizly_submit_answer(p_game_id uuid,p_player_id uuid,p_token text,p_question integer,p_answer jsonb)
+returns jsonb language plpgsql security definer set search_path=public as $$
+declare v_game quiz_games%rowtype; v_key jsonb; v_ok boolean:=false; v_elapsed integer; v_points integer:=0; v_max integer;
+begin
+ if not exists(select 1 from quiz_player_secrets where player_id=p_player_id and token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Spelersessie ongeldig'; end if;
+ select * into v_game from quiz_games where id=p_game_id;
+ if v_game.status<>'question' or v_game.current_question<>p_question then raise exception 'Deze vraag is niet actief'; end if;
+ select answer_keys->p_question into v_key from quiz_game_secrets where game_id=p_game_id;
+ if v_key is null then raise exception 'Antwoordsleutel ontbreekt'; end if;
+ if v_key->>'type' in ('multiple','multi','boolean') then
+   v_ok := (select array_agg(value order by value) from jsonb_array_elements_text(case when jsonb_typeof(p_answer)='array' then p_answer else jsonb_build_array(p_answer) end))
+       = (select array_agg(value order by value) from jsonb_array_elements_text(coalesce(v_key->'correct','[]'::jsonb)));
+ elsif v_key->>'type' in ('number','numberline') then
+   v_ok := abs((p_answer#>>'{}')::numeric - (v_key->>'correctNumber')::numeric) <= coalesce((v_game.quiz->p_question->>'tolerance')::numeric,0);
+ elsif v_key->>'type'='short' then
+   v_ok := lower(trim(p_answer#>>'{}'))=lower(trim(coalesce(v_key->>'example','')));
+ end if;
+ v_elapsed:=greatest(0,extract(epoch from (now()-v_game.question_started_at))*1000)::int;
+ v_max:=coalesce((v_game.quiz->p_question->>'points')::int,1000);
+ if v_ok then v_points:=greatest(0,round(v_max * greatest(0,1-(v_elapsed/1000.0)/coalesce((v_game.quiz->p_question->>'seconds')::numeric,20)*0.7))::int); end if;
+ insert into quiz_answers(game_id,player_id,question_index,answer,correct,points,elapsed_ms)
+ values(p_game_id,p_player_id,p_question,p_answer,v_ok,v_points,v_elapsed)
+ on conflict(game_id,player_id,question_index) do nothing;
+ if found then update quiz_players set score=score+v_points where id=p_player_id; end if;
+ return jsonb_build_object('correct',v_ok,'points',v_points);
+end $$;
+
+create or replace function public.quizly_host_edit_player(p_game_id uuid,p_token text,p_player_id uuid,p_nickname text,p_score integer)
+returns boolean language plpgsql security definer set search_path=public as $$
+begin
+ if not exists(select 1 from quiz_game_secrets where game_id=p_game_id and host_token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Geen hosttoegang'; end if;
+ update quiz_players set nickname=left(trim(p_nickname),20),score=greatest(0,least(10000000,p_score)) where id=p_player_id and game_id=p_game_id;
+ return found;
+end $$;
+
+grant execute on function public.quizly_create_game(text,text,jsonb) to anon,authenticated;
+grant execute on function public.quizly_join_game(text,text) to anon,authenticated;
+grant execute on function public.quizly_host_update(uuid,text,jsonb) to anon,authenticated;
+grant execute on function public.quizly_submit_answer(uuid,uuid,text,integer,jsonb) to anon,authenticated;
+grant execute on function public.quizly_host_edit_player(uuid,text,uuid,text,integer) to anon,authenticated;
+
+do $$ begin
+ alter publication supabase_realtime add table public.quiz_games;
+exception when duplicate_object then null; end $$;
+do $$ begin
+ alter publication supabase_realtime add table public.quiz_players;
+exception when duplicate_object then null; end $$;
+do $$ begin
+ alter publication supabase_realtime add table public.quiz_answers;
+exception when duplicate_object then null; end $$;
