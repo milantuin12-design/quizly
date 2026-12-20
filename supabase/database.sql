@@ -28,11 +28,13 @@ create table if not exists public.quiz_players (
  case_sensitive boolean default null,
  punctuation_sensitive boolean default null,
  dyslexia_mode boolean default null,
- joined_at timestamptz not null default now()
+ joined_at timestamptz not null default now(),
+ team text
 );
 alter table public.quiz_players add column if not exists case_sensitive boolean default null;
 alter table public.quiz_players add column if not exists punctuation_sensitive boolean default null;
 alter table public.quiz_players add column if not exists dyslexia_mode boolean default null;
+alter table public.quiz_players add column if not exists team text;
 
 create table if not exists public.quiz_player_secrets (
  player_id uuid primary key references public.quiz_players(id) on delete cascade,
@@ -221,3 +223,13 @@ begin
 end $$;
 grant execute on function public.quizly_host_set_player_options(uuid,text,uuid,boolean,boolean,boolean) to anon,authenticated;
 grant execute on function public.quizly_host_grade_answer(uuid,text,uuid,integer,boolean,integer) to anon,authenticated;
+
+-- Team selection by a player, authenticated with the private player token.
+create or replace function public.quizly_player_set_team(p_player_id uuid,p_token text,p_team text)
+returns boolean language plpgsql security definer set search_path=public,extensions as $$
+begin
+ if not exists(select 1 from quiz_player_secrets where player_id=p_player_id and token_hash=encode(digest(p_token,'sha256'),'hex')) then raise exception 'Spelersessie ongeldig'; end if;
+ update quiz_players set team=nullif(left(trim(coalesce(p_team,'')),30),'') where id=p_player_id;
+ return found;
+end $$;
+grant execute on function public.quizly_player_set_team(uuid,text,text) to anon,authenticated;
