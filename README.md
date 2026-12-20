@@ -20,16 +20,16 @@ npm install
 cp .env.example .env
 npm run dev
 ```
-Vul in `.env` je eigen Supabase project URL en anon key in:
+Vul in `.env` je eigen Supabase project URL en publishable key in:
 - `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_ANON_KEY`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
 Voer daarna `supabase/database.sql` uit in de SQL Editor van je Supabase-project.
 
 ## Belangrijk: backend-configuratie en beveiliging
-De frontend en database-integratie zijn voorbereid, maar deze repository bevat geen Supabase-projectsleutels. De multiplayer werkt dus pas nadat je je eigen Supabase-project koppelt en het SQL-bestand uitvoert. Er is nog geen website-hosting of publiek domein geconfigureerd.
+De frontend is gekoppeld aan het Quizly Supabase-project via `.env.production`. De multiplayer werkt pas nadat het databaseschema in Supabase is aangemaakt. Er is nog geen website-hosting of publiek domein geconfigureerd.
 
-**Dit is nog geen productiebeveiligde publieke quizdienst.** Het meegeleverde SQL-bestand gebruikt eenvoudige open anon policies om de prototype-flow te laten werken. Daarmee kunnen anonieme bezoekers databasegegevens lezen en wijzigen; gebruik dit niet voor vertrouwelijke gegevens of een grootschalige openbare lancering. Voor productie moeten host-authenticatie, afgeschermde antwoorden en server-side scoring/RPC's worden toegevoegd voordat je de website publiek openzet.
+**Dit is nog geen productiebeveiligde publieke quizdienst.** LET OP: het huidige SQL-bestand gebruikt tijdelijk open anon policies om de prototype-flow te laten werken. Daarmee kunnen bezoekers databasegegevens lezen en wijzigen. Voer dit schema nog niet uit en zet Quizly nog niet publiek live totdat de RLS-regels en server-side scoreverwerking zijn aangescherpt. Voor productie moeten host-authenticatie, afgeschermde antwoorden en server-side scoring/RPC's worden toegevoegd voordat je de website publiek openzet.
 
 ## Build
 ```bash
